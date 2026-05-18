@@ -1,0 +1,190 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "sqlite"
+  url      = env("DATABASE_URL")
+}
+
+model User {
+  id           String    @id @default(cuid())
+  email        String    @unique
+  passwordHash String
+  firstName    String
+  lastName    String
+  role        String    @default("FREELANCER")
+  workspaceId String?
+  plan        String    @default("FREE")
+  planExpiresAt DateTime?
+  invitedBy   String?
+  inviteCode String?
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+  deletedAt  DateTime?
+
+  workspace  Workspace? @relation(fields: [workspaceId], references: [id])
+  teamMembers TeamMember[]
+  invoicesCreated Invoice[] @relation("InvoiceCreator")
+
+  @@map("users")
+}
+
+model Workspace {
+  id                String   @id @default(cuid())
+  name              String
+  logoUrl           String?
+  gstin             String?
+  pan               String?
+  address           String?
+  city              String?
+  state             String?
+  stateCode         String?
+  pincode           String?
+  bankName          String?
+  accountNo        String?
+  ifsc            String?
+  upiId           String?
+  invoicePrefix    String   @default("INV")
+  invoiceStartNumber Int     @default(1)
+  defaultTerms   String?
+  defaultCurrency String   @default("INR")
+  ownerId         String   @unique
+  compositionScheme Boolean  @default(false)
+  createdAt      DateTime  @default(now())
+  updatedAt      DateTime  @updatedAt
+  deletedAt     DateTime?
+
+  users         User[]
+  teamMembers   TeamMember[]
+  clients       Client[]
+  invoices      Invoice[]
+
+  @@map("workspaces")
+}
+
+model TeamMember {
+  id          String   @id @default(cuid())
+  workspaceId String
+  userId      String
+  role        String   @default("TEAM_MEMBER")
+  permissions String?
+  joinedAt    DateTime  @default(now())
+
+  workspace   Workspace @relation(fields: [workspaceId], references: [id])
+  user        User      @relation(fields: [userId], references: [id])
+
+  @@unique([workspaceId, userId])
+  @@map("team_members")
+}
+
+model Client {
+  id            String   @id @default(cuid())
+  workspaceId   String
+  name         String
+  email        String?
+  phone       String?
+  gstin        String?
+  pan          String?
+  billingAddress String?
+  city         String?
+  state        String?
+  stateCode   String?
+  pincode     String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  deletedAt  DateTime?
+
+  workspace   Workspace @relation(fields: [workspaceId], references: [id])
+  invoices    Invoice[]
+
+  @@map("clients")
+}
+
+model Invoice {
+  id           String   @id @default(cuid())
+  workspaceId  String
+  clientId    String
+  invoiceNumber String
+  status      String   @default("DRAFT")
+  issueDate   DateTime
+  dueDate    DateTime
+  currency   String   @default("INR")
+  subtotal   Float    @default(0)
+  taxAmount  Float    @default(0)
+  total      Float    @default(0)
+  notes      String?
+  terms      String?
+  paidAmount Float    @default(0)
+  paidDate   DateTime?
+  createdBy  String
+  createdAt  DateTime  @default(now())
+  updatedAt  DateTime  @updatedAt
+  deletedAt  DateTime?
+
+  workspace  Workspace @relation(fields: [workspaceId], references: [id])
+  client     Client    @relation(fields: [clientId], references: [id])
+  creator    User      @relation("InvoiceCreator", fields: [createdBy], references: [id])
+  lineItems  InvoiceLineItem[]
+  payments   Payment[]
+  auditLogs  AuditLog[]
+
+  @@map("invoices")
+}
+
+model InvoiceLineItem {
+  id          String  @id @default(cuid())
+  invoiceId  String
+  description String
+  hsnSac    String?
+  quantity   Float   @default(1)
+  unit       String?
+  rate       Float
+  taxRate    Float   @default(0)
+  discount   Float   @default(0)
+  amount     Float
+
+  invoice    Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@map("invoice_line_items")
+}
+
+model Payment {
+  id          String   @id @default(cuid())
+  invoiceId   String
+  amount     Float
+  method     String?
+  transactionId String?
+  paidAt     DateTime  @default(now())
+  createdAt  DateTime  @default(now())
+
+  invoice    Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@map("payments")
+}
+
+model AuditLog {
+  id         String   @id @default(cuid())
+  userId     String
+  invoiceId  String
+  action    String
+  oldStatus String?
+  newStatus String?
+  timestamp DateTime  @default(now())
+
+  invoice   Invoice @relation(fields: [invoiceId], references: [id], onDelete: Cascade)
+
+  @@map("audit_logs")
+}
+
+model Notification {
+  id        String   @id @default(cuid())
+  userId    String
+  title    String
+  message  String
+  read     Boolean  @default(false)
+  link     String?
+  createdAt DateTime  @default(now())
+
+  @@map("notifications")
+}
